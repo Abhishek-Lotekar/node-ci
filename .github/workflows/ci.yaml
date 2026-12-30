@@ -1,0 +1,38 @@
+name: node js docker ci pipeline
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # Get repository
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v4
+
+      # Install Node.js
+      - name: setup node js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Install dependencies
+      - name: install dependencies
+        run: npm ci
+
+      # Run tests
+      - name: run tests
+        run: npm test
+
+      # Build Docker image and use | for work all cmd together
+      - name: build docker images
+        run: |
+          docker build -t node-ci:${{ github.sha }} .
+
+      # Check Docker images
+      - name: check docker images
+        run: docker images
