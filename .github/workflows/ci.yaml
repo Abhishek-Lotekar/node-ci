@@ -1,3 +1,4 @@
+
 name: Node.js CI Pipeline
 
 on:
@@ -18,17 +19,16 @@ jobs:
 
       # Step 1: Get GitHub Code
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Step 2: Setup Node.js
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
       # Step 3: Install Dependencies
       - name: Install Dependencies
-      # Install Dependencies
         run: npm ci
 
       # Step 4: Run Tests
@@ -46,9 +46,6 @@ jobs:
 
       # Step 7: Debug OIDC Token Claims
       - name: Debug OIDC Claims
-        env:
-          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
-          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
         run: |
           RESPONSE=$(curl -sS \
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -72,23 +69,31 @@ jobs:
 
       # Step 8: Configure AWS Credentials
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: eu-north-1
 
       # Step 9: Login to AWS ECR
       - name: Login to Amazon ECR
+        id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       # Step 10: Tag Docker Image
       - name: Tag Docker Image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: node-app
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker tag myapp:${{ github.sha }} \
-          674199615213.dkr.ecr.eu-north-1.amazonaws.com/node-app:${{ github.sha }}
+          docker tag myapp:$IMAGE_TAG \
+            $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
 
       # Step 11: Push Docker Image to ECR
-      - name: Push Docker Image
+      - name: Push Docker Image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: node-app
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker push \
-          024329363501.dkr.ecr.eu-north-1.amazonaws.com/node-app:${{ github.sha }}
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
